@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>处理文件内容</title>
+    <style>
+        textarea {
+            width: 100%;
+            height: 150px;
+            resize: none;
+        }
+        #textarea1 {
+            width: 100%;
+            height: 25px;
+            resize: none;
+        }
+        button {
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>处理文件内容</h1>
+    <textarea id="input" placeholder="在此粘贴文件内容"></textarea>
+    <textarea id="textarea1" placeholder="在此粘贴 url"></textarea>
+    <button onclick="processContent()">处理</button>
+    <textarea id="output" placeholder="处理后的内容"></textarea>
+    <button onclick="copyToClipboard()">复制</button>
+    <!-- 新增的下载按钮 -->
+    <button onclick="downloadCSV()">下载</button>
+    <script>
+        function processContent() {
+            let input = document.getElementById('input').value;
+            let url = document.getElementById('textarea1').value;
+            let output = document.getElementById('output');
+            let processedContent = processFileContent(input,url);
+            output.value = processedContent;
+        }
+
+        function processFileContent(content,url) {
+            let lines = content.split('\n');
+            let result = [];
+            let chapter = '';
+            let wenxian = '';
+            let title = lines[0].match(/《(.+?)》/)[1].replace(/\s+/g, '')
+            let writer = lines[1]
+
+            for (let i = 3; i < lines.length; i++) {
+                let line = lines[i];
+                if (line.startsWith('◆')) {
+                    chapter = line.replace(/◆\s*/, '') ;
+                } 
+                else if (!line.match(/^\d{4}\/\d{1,2}\/\d{1,2}/)&&line.match(/^./)) {
+                    let quote = '';
+                    let qay = '';
+                    if (!line.startsWith('>>')) {
+                        qay = line
+                        for (let j = i + 1; j < lines.length; j++) {
+                            let nextLine = lines[j].trim();
+                            if (nextLine.startsWith('>>')) {
+                                i = j;
+                                quote = nextLine.substr(2);
+                                //处理多行引用内容
+                                for (let k = j + 1; k < lines.length; k++) {
+                                    let nnextLine = lines[k].trim();
+                                    if (nnextLine === '') {
+                                    j = k;
+																		i = j;
+                                    break;
+                                    } else {
+                                    quote += '<br>' + nnextLine;
+														i = k
+                                    }
+                                }
+                                break;
+                            } 
+                            else {
+                                qay += '<br>' + nextLine;
+																
+                            }
+                        }
+                    }
+                    else{
+                        quote = line.substr(2);
+                        // 处理多行引用内容
+                        for (let j = i + 1; j < lines.length; j++) {
+                            let nextLine = lines[j].trim();
+                            if (nextLine === '') {
+                            i = j;
+                            break;
+                            } else {
+                            quote += '<br>' + nextLine;
+                            }
+                        }
+                    }
+
+                    wenxian = title + '::' + chapter;
+                    wenxian = wenxian.replace(/\s+/g, '-');
+                    result.push(quote + '|' + qay + '|' + writer +'|' + title + '|' + url + '|' + wenxian);
+
+                }
+            }
+
+            return result.join('\n');
+        }
+
+        function copyToClipboard() {
+            let output = document.getElementById('output');
+            output.select();
+            document.execCommand('copy');
+        }
+
+        // 新增的下载CSV文件的函数
+        function downloadCSV() {
+            let output = document.getElementById('output').value;
+            let title = document.title.replace(/\s+/g, '');
+            let date = new Date().toISOString().split('T')[0];
+            let filename = date + title + '.csv';
+
+            let blob = new Blob([output], { type: 'text/csv;charset=utf-8;' });
+            let link = document.createElement('a');
+            let url = URL.createObjectURL(blob);
+            link.setAttribute('href', url);
+            link.setAttribute('download', filename);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
