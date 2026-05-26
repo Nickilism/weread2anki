@@ -42,10 +42,79 @@
             let input = document.getElementById('input').value;
             let url = document.getElementById('textarea1').value;
             let output = document.getElementById('output');
-            let processedContent = processFileContent(input,url);
+            let content = processText(input)
+            let processedContent = processFileContent(content,url);
             output.value = processedContent;
         }
+        function processText(text) {
+  const lines = text.split("\n");
+  let processedLines = [];
 
+  // 如果第二行是空行，则删除
+  // 因为Bug导致 第二行凭空多出了一行空行，会影响识别
+  if (lines.length > 1 && lines[1].trim() === "") {
+    lines.splice(1, 1);
+  }
+
+  // 删除以“◆ ”开头且以“发表想法”结尾的段落
+  // 因为Bug导致 原本笔记日期前多了“◆ ”
+  lines.forEach(line => {
+    if (!(line.startsWith("◆ ") && line.endsWith("发表想法"))) {
+      processedLines.push(line);
+    }
+  });
+
+  // 将以“◆ ”开头的行替换为以“>> ”开头
+  // 因为Bug导致 原本仅划线的以“>> ”开头的引用原文变成了以“◆ ”开头
+  processedLines = processedLines.map(line =>
+    line.startsWith("◆ ") ? line.replace("◆ ", ">> ") : line
+  );
+
+  // 删除以“原文：”开头的段落前的空行
+  // 因为Bug导致 原文前凭空多了空行
+  for (let i = 1; i < processedLines.length; i++) {
+    if (
+      processedLines[i].startsWith("原文：") &&
+      processedLines[i - 1].trim() === ""
+    ) {
+      processedLines.splice(i - 1, 1);
+      i--; // 调整索引以继续检查当前行
+    }
+  }
+
+  // 将“原文：”全部替换成“>> ”
+  // 因为 Bug 导致引文以“原文：”开头了，实际上应该以“>> ”开头
+  processedLines = processedLines.map(line => line.replace(/^原文：/, ">> "));
+
+  // 重新处理从第四行开始的部分，添加“◆ ”前缀（且不以“◆ ”或“>> ”开头）
+  // 因为 Bug 导致原本以“◆ ”开头的章节标题现在没有了前缀，好在标题还有规律可循，即前后都是空行，且排除以“◆ ”开头和以“>> ”开头的段落
+  let finalLines = [];
+  for (let i = 0; i < processedLines.length; i++) {
+    if (i >= 3) {
+      // 从第四行开始处理
+      if (
+        processedLines[i].trim() !== "" &&
+        !processedLines[i].startsWith("◆ ") && // 不以“◆ ”开头
+        !processedLines[i].startsWith(">> ") && // 不以“>> ”开头
+        i > 0 &&
+        processedLines[i - 1].trim() === "" &&
+        i < processedLines.length - 1 &&
+        processedLines[i + 1].trim() === ""
+      ) {
+        finalLines.push("◆ " + processedLines[i].trim());
+      } else {
+        finalLines.push(processedLines[i]);
+      }
+    } else {
+      finalLines.push(processedLines[i]);
+    }
+  }
+
+  // 将处理后的文本显示到输出文本框中
+  const processedText = finalLines.join("\n");
+  console.log(processedText)
+  return processedText
+}
         function processFileContent(content,url) {
             let lines = content.split('\n');
             let result = [];
@@ -54,7 +123,7 @@
             let title = lines[0].match(/《(.+?)》/)[1].replace(/\s+/g, '')
             let writer = lines[1]
 
-            for (let i = 3; i < lines.length; i++) {
+            for (let i = 3; i < lines.length-1; i++) {
                 let line = lines[i];
                 if (line.startsWith('◆')) {
                     chapter = line.replace(/◆\s*/, '') ;
